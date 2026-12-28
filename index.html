@@ -109,6 +109,17 @@
     .content { top: 26%; bottom: 25%; }
     .wordmark { width: min(80vw, 420px); }
   }
+  /* iPhone Safari (iOS 26) paints page content behind its bottom bar only where the content runs past the screen.
+     So on iPhones and iPads held upright the photo is 200px taller than the screen and touch scrolling is off.
+     Tried on Ralfi's phone on 2026-12-28 as "test 3"; the three other tries did not bleed. */
+  @supports (-webkit-touch-callout: none) {
+    @media (orientation: portrait) {
+      html, body { overscroll-behavior: none; }
+      body { touch-action: none; }
+      .stage { overflow: visible; }
+      .hero { height: calc(100% + 200px); }
+    }
+  }
 </style>
 </head>
 <body>
