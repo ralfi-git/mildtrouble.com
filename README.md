@@ -2,6 +2,8 @@
 
 The holding page for Mild Trouble. Hosted on GitHub Pages from this folder (branch `main`).
 
+Main address since 2026-12-27: https://www.mildtrouble.com (HTTPS forced). `mildtrouble.com` redirects to it. The `CNAME` file holds the main address; GitHub rewrites it when the custom domain is changed in the Pages settings.
+
 To change the page: edit `index.html` (or swap `hero.jpg` / `wordmark-scratch.png`), commit, push. The site updates in about a minute.
 
 ## DNS, at Squarespace Domains
