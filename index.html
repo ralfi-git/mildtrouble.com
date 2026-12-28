@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mild Trouble</title>
+<meta name="description" content="Mild Trouble. Furniture for the mischievous.">
+<link rel="canonical" href="https://mildtrouble.com/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Mild Trouble">
+<meta property="og:description" content="Furniture for the mischievous">
+<meta property="og:url" content="https://mildtrouble.com/">
+<meta property="og:image" content="https://mildtrouble.com/og.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#8b8883">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    /* One photograph fills the screen. The name is scratched into the plate; the line under it and the Instagram handle are the same plain white type. */
+    --plate: #8b8883;          /* the aluminium, shown while the photo loads */
+    --scratch: #ffffff;        /* all text and the focus ring, same white as the scratches */
+    --font-body: "Inter", "SF Pro Display", -apple-system, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    color-scheme: light;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: var(--plate);
+    color: var(--scratch);
+    font-family: var(--font-body);
+    font-feature-settings: "cv01", "ss03";
+    -webkit-font-smoothing: antialiased;
+  }
+  .stage {
+    position: relative;
+    height: 100%;
+    min-height: 460px;
+    overflow: hidden;
+  }
+  .hero {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: 50% 22%;
+  }
+  .content {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 30%;
+    bottom: 11%;
+    padding: 0 24px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 34px;   /* space between the scratched name and the two lines */
+    text-align: center;
+  }
+  h1 { margin: 0; line-height: 0; }
+  .wordmark {
+    display: block;
+    width: min(72vw, 540px, 70vh);
+    height: auto;
+    max-width: 100%;
+  }
+  .line, .ig {
+    margin: 0;
+    font-size: min(14px, 3.7vw);
+    font-weight: 500;
+    line-height: 1.4;
+    letter-spacing: -0.005em;
+    color: var(--scratch);
+  }
+  .line { white-space: nowrap; }
+  .meta { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  .ig a {
+    display: inline-block;
+    padding: 0 4px;
+    color: var(--scratch);
+    text-decoration: none;
+  }
+  .ig a:hover { text-decoration: underline; text-underline-offset: 3px; }
+  .ig a:focus-visible { outline: 2px solid var(--scratch); outline-offset: 4px; }
+  @media (orientation: portrait) {
+    .hero { object-position: 50% 50%; }
+    .content { top: 26%; bottom: 25%; }
+    .wordmark { width: min(80vw, 420px); }
+  }
+</style>
+</head>
+<body>
+<main class="stage">
+  <img class="hero" src="hero.jpg" alt="Brushed aluminium plates standing one behind another, each with a zigzag edge of even teeth.">
+  <div class="content">
+    <h1><img class="wordmark" src="wordmark-scratch.png" width="1520" height="880" alt="Mild Trouble"></h1>
+    <div class="meta">
+      <p class="line">Furniture for the mischievous</p>
+      <p class="ig"><a href="https://www.instagram.com/mild__trouble/">@mild__trouble</a></p>
+    </div>
+  </div>
+</main>
+</body>
+</html>
