@@ -13,12 +13,9 @@
 <meta property="og:image" content="https://mildtrouble.com/og.jpg">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#8b8883">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&display=swap" rel="stylesheet">
 <style>
   :root {
-    /* One photograph fills the screen. The name is scratched into the plate; the line under it and the Instagram handle are the same plain white type. */
+    /* One photograph fills the screen. The name is scratched into the plate; under it a banner rolls the line and the Instagram handle across the full width. */
     --plate: #8b8883;          /* the aluminium, shown while the photo loads */
     --scratch: #ffffff;        /* all text and the focus ring, same white as the scratches */
     --font-body: "Inter", "SF Pro Display", -apple-system, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
@@ -68,24 +65,45 @@
     height: auto;
     max-width: 100%;
   }
-  .line, .ig {
-    margin: 0;
-    font-size: min(14px, 3.7vw);
-    font-weight: 500;
-    line-height: 1.4;
-    letter-spacing: -0.005em;
+  @font-face {
+    font-family: "Montserrat Caps";
+    src: url("montserrat-800-caps.woff") format("woff");
+    font-weight: 800;
+    font-display: swap;
+  }
+  .banner {
+    align-self: stretch;
+    margin: 0 -24px;            /* full width of the screen, past the content padding */
+    overflow: hidden;
+    font-family: "Montserrat Caps", "Montserrat", "Arial Black", "Helvetica Neue", Arial, sans-serif;
+    font-feature-settings: normal;
+    font-size: min(16px, 4.1vw);
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
     color: var(--scratch);
   }
-  .line { white-space: nowrap; }
-  .meta { display: flex; flex-direction: column; align-items: center; gap: 2px; }
-  .ig a {
-    display: inline-block;
-    padding: 0 4px;
-    color: var(--scratch);
-    text-decoration: none;
+  .track {
+    display: flex;
+    width: max-content;
+    animation: roll 78s linear infinite;
   }
-  .ig a:hover { text-decoration: underline; text-underline-offset: 3px; }
-  .ig a:focus-visible { outline: 2px solid var(--scratch); outline-offset: 4px; }
+  .banner:hover .track, .banner:focus-within .track { animation-play-state: paused; }
+  .set { display: flex; flex: none; margin: 0; padding: 0; list-style: none; }
+  .set li { display: flex; align-items: center; white-space: nowrap; padding: 12px 0; }
+  .set li::after { content: "\00D7"; margin: 0 1.1em; font-size: 1.6em; line-height: 0; letter-spacing: 0; }   /* the X between items */
+  .set a { color: var(--scratch); text-decoration: none; }
+  .join { letter-spacing: -0.020em; }   /* pulls the two underscores of the handle together into one line */
+  .set a:hover { text-decoration: underline; text-underline-offset: 4px; }
+  .set a:focus-visible { outline: 2px solid var(--scratch); outline-offset: 4px; }
+  @keyframes roll { to { transform: translateX(-50%); } }
+  @media (prefers-reduced-motion: reduce) {
+    .track { animation: none; width: auto; justify-content: center; }
+    .set + .set { display: none; }
+    .set li:nth-child(n+4) { display: none; }
+    .set li:nth-child(3)::after { content: none; }
+  }
   @media (orientation: portrait) {
     .hero { object-position: 50% 50%; }
     .content { top: 26%; bottom: 25%; }
@@ -98,9 +116,11 @@
   <img class="hero" src="hero.jpg" alt="Brushed aluminium plates standing one behind another, each with a zigzag edge of even teeth.">
   <div class="content">
     <h1><img class="wordmark" src="wordmark-scratch.png" width="1520" height="880" alt="Mild Trouble"></h1>
-    <div class="meta">
-      <p class="line">Furniture for the mischievous</p>
-      <p class="ig"><a href="https://www.instagram.com/mild__trouble/">@mild__trouble</a></p>
+    <div class="banner">
+      <div class="track">
+        <ul class="set"><li>Coming soon</li><li>Furniture for the mischievous</li><li><a href="https://www.instagram.com/mild__trouble/">@mild<span class="join">_</span>_trouble</a></li><li>Coming soon</li><li>Furniture for the mischievous</li><li><a href="https://www.instagram.com/mild__trouble/">@mild<span class="join">_</span>_trouble</a></li><li>Coming soon</li><li>Furniture for the mischievous</li><li><a href="https://www.instagram.com/mild__trouble/">@mild<span class="join">_</span>_trouble</a></li><li>Coming soon</li><li>Furniture for the mischievous</li><li><a href="https://www.instagram.com/mild__trouble/">@mild<span class="join">_</span>_trouble</a></li><li>Coming soon</li><li>Furniture for the mischievous</li><li><a href="https://www.instagram.com/mild__trouble/">@mild<span class="join">_</span>_trouble</a></li><li>Coming soon</li><li>Furniture for the mischievous</li><li><a href="https://www.instagram.com/mild__trouble/">@mild<span class="join">_</span>_trouble</a></li></ul>
+        <ul class="set" aria-hidden="true"><li>Coming soon</li><li>Furniture for the mischievous</li><li><a href="https://www.instagram.com/mild__trouble/" tabindex="-1">@mild<span class="join">_</span>_trouble</a></li><li>Coming soon</li><li>Furniture for the mischievous</li><li><a href="https://www.instagram.com/mild__trouble/" tabindex="-1">@mild<span class="join">_</span>_trouble</a></li><li>Coming soon</li><li>Furniture for the mischievous</li><li><a href="https://www.instagram.com/mild__trouble/" tabindex="-1">@mild<span class="join">_</span>_trouble</a></li><li>Coming soon</li><li>Furniture for the mischievous</li><li><a href="https://www.instagram.com/mild__trouble/" tabindex="-1">@mild<span class="join">_</span>_trouble</a></li><li>Coming soon</li><li>Furniture for the mischievous</li><li><a href="https://www.instagram.com/mild__trouble/" tabindex="-1">@mild<span class="join">_</span>_trouble</a></li><li>Coming soon</li><li>Furniture for the mischievous</li><li><a href="https://www.instagram.com/mild__trouble/" tabindex="-1">@mild<span class="join">_</span>_trouble</a></li></ul>
+      </div>
     </div>
   </div>
 </main>

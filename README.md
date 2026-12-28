@@ -4,7 +4,9 @@ The holding page for Mild Trouble. Hosted on GitHub Pages from this folder (bran
 
 Main address since 2026-12-27: https://www.mildtrouble.com (HTTPS forced). `mildtrouble.com` redirects to it. The `CNAME` file holds the main address; GitHub rewrites it when the custom domain is changed in the Pages settings.
 
-To change the page: edit `index.html` (or swap `hero.jpg` / `wordmark-scratch.png`), commit, push. The site updates in about a minute.
+The page is the rolling banner version (since 2026-12-27). To change it: edit the page in `../site/` (`page-banner.html`), run `python3 build_public.py page-banner.html` there, then commit and push here. The site updates in about a minute.
+
+`montserrat-800-caps.woff` is a capitals-only cut of Montserrat ExtraBold (SIL Open Font License) for the banner.
 
 ## DNS, at Squarespace Domains
 
