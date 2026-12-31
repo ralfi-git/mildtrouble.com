@@ -403,9 +403,10 @@ canvas.onpointerdown = canvas.onpointermove = e => {
 };
 canvas.onpointerleave = canvas.onpointerup = () => { finger = null; };
 // hard and soft: the pointer on the shape (or a finger down on it) firms it up
-let over = false, leftAt = 0;                                // leftAt: when the pointer last left
+let over = false, leftAt = 0, tapped = false;                // leftAt: when the pointer last left; tapped: a finger came down since the last frame
 const leave = () => { if (over) leftAt = performance.now(); over = false; };
 canvas.addEventListener('pointerenter', () => { over = true; });
+canvas.addEventListener('pointerdown', () => { over = true; tapped = true; });   // a tap can be down and up again before a frame is drawn: remember it
 for (const end of ['pointerleave', 'pointercancel']) canvas.addEventListener(end, leave);
 canvas.addEventListener('pointerup', e => { if (e.pointerType !== 'mouse') leave(); });
 
@@ -427,7 +428,8 @@ if ('still' in hash) {
   requestAnimationFrame(function frame(now) {
     const dt = Math.min(0.05, Math.max(0, (now - last) / 1000)); last = now; t += dt; clock += dt;
     const arrive = () => { if (!to.hard) state.seen = to.change ? 1 : state.seen + 1; state.p = to.p; state.v = to.v; state.dark = !!to.dark; state.hard = !!to.hard; };
-    if (over && !to.hard && !to.dark && to.openAt === undefined) {
+    const on = over || tapped; tapped = false;
+    if (on && !to.hard && !to.dark && to.openAt === undefined) {
       // the pointer came onto the shape: cut in, from wherever the points are, to the exact version of the shape it was heading for
       arrive(); const old = to; to = makeMove(state.p, state.v, state.p, state.v, undefined, false, true); t = 0; rests(to, 0, clock); inherit(to, old, true);
     } else if (to.hard ? !over && now - leftAt > P.beat * 1000 : t >= to.seconds) {   // time is up (or the pointer left a beat ago): the target becomes the start, pick the next one
@@ -612,10 +614,15 @@ async function texture(layout) {
     view = { k, w, h, scale, ox: canvas.width / 2 - (x0 + x1) / 2 * scale, oy: canvas.height / 2 - (y0 + y1) / 2 * scale };
   }
   const poke = { x: 0, y: 0, z: 0, want: 0 };
-  addEventListener('pointermove', e => {
+  const point = e => {
     const box = canvas.getBoundingClientRect(), dpr = canvas.width / box.width;
     poke.x = ((e.clientX - box.left) * dpr - view.ox) / view.scale; poke.y = ((e.clientY - box.top) * dpr - view.oy) / view.scale; poke.want = 1; poke.at = performance.now();
     pointerOn = true;
+  };
+  addEventListener('pointermove', point);
+  addEventListener('pointerdown', e => {                       // a tap: the finger can be down and up again before a frame is drawn, so firm the letters right here
+    point(e);
+    for (let i = 0; i < 16; i++) { const want = wanted(i); if (want > firm[i]) { firm[i] = want; since[i] = 0; } }
   });
   for (const end of ['pointerleave', 'pointerup', 'pointercancel']) addEventListener(end, e => { if (end !== 'pointerup' || e.pointerType !== 'mouse') pointerOn = false; });
   document.documentElement.addEventListener('pointerleave', () => { pointerOn = false; });
