@@ -129,12 +129,13 @@ const P = {
   arrive: 'melt',
   first: 2,
   rigid: 0.8,     // seconds the rigid shape is held before it starts to melt
+  thaw: 1.0,
   open: 1.6,      // 'grow': seconds the first moon takes to grow out of nothing when the page arrives
   beat: 0.7,
   loosen: 1.4,
 };
 const hash = Object.fromEntries(location.hash.slice(1).split('&').filter(Boolean).map(s => s.split('=')));
-for (const k of ['wave', 'change', 'stay', 'travel', 'lag', 'spring', 'bounce', 'wiggle', 'beat', 'loosen', 'open', 'rigid']) if (k in hash) P[k] = +hash[k];
+for (const k of ['wave', 'change', 'stay', 'travel', 'lag', 'spring', 'bounce', 'wiggle', 'beat', 'loosen', 'open', 'rigid', 'thaw']) if (k in hash) P[k] = +hash[k];
 if (hash.arrive) P.arrive = hash.arrive;
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;      // the reader asked for less motion
 if (calm) { P.wiggle = 0; P.bounce = 0; P.wave *= 2; P.change *= 2; P.travel *= 3; }
@@ -538,7 +539,9 @@ if ('still' in hash) {
       // the pointer came onto the shape: cut in, from wherever the points are, to the exact version of the shape it was heading for
       arrive(); const old = to; to = makeMove(state.p, state.v, state.p, state.v, undefined, false, true); t = 0; rests(to, 0, clock); inherit(to, old, true);
     } else if (to.hard ? !over && now - leftAt > P.beat * 1000 && now >= (to.until || 0) : t >= to.seconds) {   // time is up (or the pointer left a beat ago): the target becomes the start, pick the next one
-      arrive(); const old = to; to = next(); t = 0; rests(to, 0, clock); inherit(to, old, old.hard); mark();
+      arrive(); const old = to; to = next(); t = 0;
+      if (old.arrival) to.travel = Math.min(to.travel, P.thaw);   // the page's first melt: a little quicker than after the pointer
+      rests(to, 0, clock); inherit(to, old, old.hard); mark();
     }
     to.age = t; advance(to, t, clock, dt); resize(); draw(to);
     if (!shown) { shown = true; document.body.classList.add('shape-on'); }   // drawn: a page that kept the shape unseen until now can show it
@@ -563,12 +566,13 @@ const P = {
   far: 7,
   arrive: 'melt',
   rigid: 0.8,     // seconds the rigid letters are held before the first one starts to melt
+  thaw: 1.2,
   stay: 1.8,
   melt: 0.7,
   lines: 'two',   // one line or two: 'shape' = by the canvas's shape (wide: one line), 'bigger' = whichever comes out bigger, 'two' = always two
 };
 const hash = Object.fromEntries(location.hash.slice(1).split('&').filter(Boolean).map(s => s.split('=')));
-for (const k of ['sway', 'swell', 'speed', 'fill', 'near', 'far', 'melt', 'stay', 'rigid']) if (k in hash) P[k] = +hash[k];
+for (const k of ['sway', 'swell', 'speed', 'fill', 'near', 'far', 'melt', 'stay', 'rigid', 'thaw']) if (k in hash) P[k] = +hash[k];
 if (hash.arrive) P.arrive = hash.arrive;
 if (matchMedia('(prefers-reduced-motion: reduce)').matches) { P.sway *= 0.4; P.swell *= 0.4; P.speed *= 0.5; }   // the reader asked for less motion
 
@@ -740,7 +744,8 @@ async function texture(layout) {
   const since = new Float32Array(16);                          // seconds since the pointer last held each letter that hard
   let pointerOn = false;                                       // is the pointer on the page
   const melting = P.arrive === 'melt' && !('lstill' in hash);   // the page starts hard: every letter firm, each let go a moment after the one before
-  if (melting) { firm.fill(1); since.forEach((_, i) => { since[i] = P.stay - P.rigid - 0.06 * i; }); }
+  const fresh = new Uint8Array(16);                            // letters still in their first melt
+  if (melting) { firm.fill(1); fresh.fill(1); since.forEach((_, i) => { since[i] = P.stay - P.rigid - 0.05 * i; }); }
   const wanted = i => {                                        // how hard letter i should be: by how near the pointer is to it
     const box = pointerOn && LAYOUTS[view.k].hits[i];
     if (!box) return 0;
@@ -827,8 +832,8 @@ async function texture(layout) {
     if (now - (poke.at || 0) > 250) poke.want = 0;              // the pointer has stopped or left: let go
     for (let i = 0; i < 16; i++) {                           // snaps to attention, stays sharp a while, then melts back slowly
       const want = wanted(i);
-      if (want >= firm[i] - 0.02) { firm[i] += (want - firm[i]) * Math.min(1, dt * 40); since[i] = 0; }
-      else if ((since[i] += dt) > P.stay) firm[i] += (want - firm[i]) * Math.min(1, dt * P.melt);
+      if (want >= firm[i] - 0.02) { firm[i] += (want - firm[i]) * Math.min(1, dt * 40); since[i] = 0; fresh[i] = 0; }
+      else if ((since[i] += dt) > P.stay) firm[i] += (want - firm[i]) * Math.min(1, dt * (fresh[i] ? P.thaw : P.melt));
     }
     if (!born) { born = now; if (window.entrance) window.entrance.go = true; }   // the first frame: the letters start to well up, and a shape waiting above them starts with them
     since0 = melting ? 99 : (now - born) / 1000;               // 'grow' only: how far the drops have spread
