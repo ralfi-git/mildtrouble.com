@@ -117,7 +117,7 @@ const P = {
   wiggle: 0.25,
   couple: 3000,   // pull between neighbouring points: lets a wobble run round the outline
   pad: 0.14,      // empty margin round the shape's 100-unit square, as a share of it
-  open: 1.6,      // seconds the first moon takes to open out of nothing when the page arrives
+  open: 1.6,      // seconds the first moon takes to grow out of nothing when the page arrives
   beat: 0.7,
   loosen: 1.4,
 };
@@ -346,16 +346,74 @@ function draw(mv) {
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1;
   ctx.fillStyle = night ? '#000' : '#fff'; ctx.fillRect(0, 0, size, size);
   if (mv.hidden) return;                                      // the new moon: nothing
-  if (mv.entrance) ctx.globalAlpha = ease(((mv.age || 0) - mv.openAt) / (0.45 * mv.travel));   // the page's first moon: its first hairline comes out of nothing too, no pop
   ctx.setTransform(k, 0, 0, k, o, o);
   ctx.fillStyle = night ? '#fff' : '#000';
   ctx.beginPath();
-  for (const { pos } of mv.pairs) {
+  for (let { pos } of mv.pairs) {
+    if (mv.entrance && (mv.age || 0) < P.open) pos = bead(mv, pos);   // the page's first moon is still growing out of its drop
     ctx.moveTo(pos[0], pos[1]);
     for (let i = 1; i < M; i++) ctx.lineTo(pos[2 * i], pos[2 * i + 1]);
     ctx.closePath();
   }
   ctx.fill('nonzero');                                        // pieces that overlap on the way stay solid
+}
+
+// a bead of ink wells up on the rim where the sliver is thickest, then runs both ways along the rim until its ends
+// are the horns. Drawn from the sliver itself: every point is swung toward the belly by a share of its angle on
+// the rim circle, and the thickness is let in over the first fifth.
+function rim(pts) {
+  // the circle the moon's outer edge lies on (least squares through the outline, then through its outer points
+  // only), and the direction from its middle to the moon's belly
+  const fit = keep => {
+    let n = 0, sx = 0, sy = 0, sxx = 0, syy = 0, sxy = 0, sxz = 0, syz = 0, sz = 0;
+    for (let i = 0; i < M; i++) { if (!keep(i)) continue; const x = pts[2 * i], y = pts[2 * i + 1], z = x * x + y * y; n++; sx += x; sy += y; sxx += x * x; syy += y * y; sxy += x * y; sxz += x * z; syz += y * z; sz += z; }
+    // normal equations of  2a x + 2b y + c = x^2 + y^2
+    const A = [[4 * sxx, 4 * sxy, 2 * sx, 2 * sxz], [4 * sxy, 4 * syy, 2 * sy, 2 * syz], [2 * sx, 2 * sy, n, sz]];
+    for (let i = 0; i < 3; i++) { for (let j = i + 1; j < 3; j++) { const f = A[j][i] / A[i][i]; for (let c = i; c < 4; c++) A[j][c] -= f * A[i][c]; } }
+    const c = A[2][3] / A[2][2], b = (A[1][3] - A[1][2] * c) / A[1][1], a = (A[0][3] - A[0][2] * c - A[0][1] * b) / A[0][0];
+    return { x: a, y: b, R: Math.sqrt(c + a * a + b * b) };
+  };
+  let g = fit(() => true);
+  for (let pass = 0; pass < 2; pass++) {
+    const r = Array.from({ length: M }, (_, i) => Math.hypot(pts[2 * i] - g.x, pts[2 * i + 1] - g.y)), cut = [...r].sort((p, q) => p - q)[Math.floor(M * 0.6)];
+    g = fit(i => r[i] >= cut);
+  }
+  let mx = 0, my = 0; for (let i = 0; i < M; i++) { mx += pts[2 * i]; my += pts[2 * i + 1]; }
+  const dir = Math.atan2(my / M - g.y, mx / M - g.x);
+  // A clean drop to start from. Squeezed into a bead, the hand outline's waves would show as corners, so the bead
+  // is drawn from plain shapes and the hand's own outline is let in over the second half of the spreading. Both
+  // have the outer edge on the rim. `round`, for the bead: the inner edge half an oval. `plain`, for the sliver:
+  // the inner edge as far in as a second circle would cut (the gap between two circles goes with the cosine).
+  const phi = new Float32Array(M), dev = new Float32Array(M), plain = new Float32Array(M), round = new Float32Array(M);
+  let hi = 0, lo = 0;
+  for (let i = 0; i < M; i++) {
+    const dx = pts[2 * i] - g.x, dy = pts[2 * i + 1] - g.y; let a = Math.atan2(dy, dx) - dir; a -= Math.round(a / (2 * Math.PI)) * 2 * Math.PI;
+    phi[i] = a; dev[i] = Math.hypot(dx, dy) - g.R; if (a > phi[hi]) hi = i; if (a < phi[lo]) lo = i;   // hi, lo: the two horn tips
+  }
+  const run = (from, to) => { const ids = []; for (let i = from; i !== to; i = (i + 1) % M) ids.push(i); return ids; };
+  const one = run(lo, hi), two = run(hi, lo), mean = ids => ids.reduce((t, i) => t + dev[i], 0) / ids.length;
+  const inner = mean(one) < mean(two) ? one : two, deep = Math.max(...inner.map(i => -dev[i]));
+  for (const i of inner) {
+    const end = phi[i] > 0 ? phi[hi] : -phi[lo], u = Math.min(1, Math.abs(phi[i]) / end);
+    round[i] = -deep * Math.sqrt(1 - u * u);
+    plain[i] = -deep * Math.max(0, (Math.cos(phi[i]) - Math.cos(end)) / (1 - Math.cos(end)));
+  }
+  return { ...g, dir, phi, plain, round, span: phi[hi] - phi[lo], deep, out: new Float32Array(M * 2) };
+}
+function bead(mv, pos) {
+  const g = mv.rim || (mv.rim = rim(mv.pairs[0].b)), age = mv.age || 0;
+  const s = 0.02 + 0.98 * ease(age / P.open);                // share of the sliver's length along the rim that is there
+  // its thickness: in quickly, a little fuller while it is still a bead, and never much deeper than the bead is long
+  const w = Math.min(ease(age / (0.2 * P.open)) * (1 + 0.2 * (1 - s) * (1 - s)), 0.7 * g.R * s * g.span / g.deep);
+  const own = ease((s - 0.5) / 0.5), long = ease(s / 0.4);   // how much of the hand's own outline is in, and of the sliver's plain shape over the bead's round one
+  for (let i = 0; i < M; i++) {
+    const dx = pos[2 * i] - g.x, dy = pos[2 * i + 1] - g.y;
+    let a = Math.atan2(dy, dx) - g.dir; a -= Math.round(a / (2 * Math.PI)) * 2 * Math.PI;
+    a = g.phi[i] + (a - g.phi[i]) * own;                       // along the rim too: the outline's own place, its drift let in later
+    const hand = Math.hypot(dx, dy) - g.R, clean = g.round[i] + (g.plain[i] - g.round[i]) * long, r = g.R + (clean + (hand - clean) * own) * w;
+    g.out[2 * i] = g.x + r * Math.cos(g.dir + a * s); g.out[2 * i + 1] = g.y + r * Math.sin(g.dir + a * s);
+  }
+  return g.out;
 }
 function resize() {
   const css = canvas.getBoundingClientRect().width, px = Math.round(css * Math.min(devicePixelRatio || 1, 3));
@@ -442,11 +500,9 @@ if ('still' in hash) {
 } else {
   state.v = SHAPES[0].phases ? pick(SHAPES[0].v.length / SHAPES[0].phases) * SHAPES[0].phases : 0;
 
-  // moons are first, the first thing shown is the new moon opening into its first sliver, four times slower than
-  // a moon opens later in the month.
-  state.dark = !!SHAPES[0].phases;
-  to = next();
-  if (state.dark) { to.entrance = true; to.travel = P.open; to.openAt = 0.12 * to.travel; to.seconds = Math.max(to.seconds, to.travel + 0.6); }
+  // moons are first, the first thing shown is the month's first sliver growing out of a bead on its rim (bead()).
+  if (SHAPES[0].phases) { to = makeMove(0, state.v, 0, state.v); to.entrance = true; to.seconds = P.open + 0.5; }
+  else to = next();
   rests(to, 0, 0); settle(to); mark();
   let last = performance.now(), t = 0, clock = 0, shown = false;
   requestAnimationFrame(function frame(now) {
@@ -513,6 +569,7 @@ uniform float scale;            // screen pixels to one stroke half-width
 uniform float height;           // the canvas height in pixels
 uniform float time, sway, swell, night, flat_ink;
 uniform float appear;           // seconds since the letters began to come in
+uniform vec4 spot[16];          // per letter: the middle of the drop it grows from, the drop's size, and when it starts (seconds)
 uniform vec3 poke;              // the pointer in stroke half-widths, and how strongly it is felt
 out vec4 o;
 
@@ -536,28 +593,42 @@ float hardness(vec2 p) {                              // how hard the letter is 
   for (int i = 0; i < 16; i++) { if (i >= count) break; vec4 c = cell[i]; if (p.x >= c.x && p.x < c.z && p.y >= c.y && p.y < c.w) return firm[i]; }
   return 0.0;
 }
-float come(vec2 p) {                                  // coming in: 0 not there yet, 1 all there; a little later toward the right
-  return clamp((appear - 0.4 * p.x / size.x) / 1.6, 0.0, 1.0);
+float grown(vec2 p, float d) {
+  // coming in: every letter starts as nothing, wells up as a round drop in its middle, and the drop spreads into
+  // the letter, one letter after the other. d is the letter's own edge here; the drop's edge and it are mixed,
+  // which gives the blobs in between.
+  if (appear > 9.0) return d;
+  for (int i = 0; i < 16; i++) {
+    if (i >= count) break;
+    vec4 c = cell[i];
+    if (p.x >= c.x && p.x < c.z && p.y >= c.y && p.y < c.w) {
+      vec4 s = spot[i];
+      float u = (appear - s.w) / 1.2;
+      if (u >= 1.0) return d;
+      if (u <= 0.0) return 1.0;
+      float drop = length(p - s.xy) - s.z * smoothstep(0.0, 0.5, u);
+      return mix(drop, d, smoothstep(0.15, 1.0, u));
+    }
+  }
+  return d;
 }
 vec2 scene(vec2 p) {
-  // coming in, the letters are thinner and looser, and fill out and settle as they arrive (the fade is in main):
-  // the edge held back, the sway up to two and a half times as far
-  float hard = hardness(p), back = 1.0 - come(p), held = 0.9 * back * back;
+  float hard = hardness(p);
   // sway: read a spot pushed about by a slow field
   vec2 push = vec2(sin(p.y * 0.33 + time * 0.80) + 0.5 * sin(p.x * 0.19 - time * 0.60),
-                   sin(p.x * 0.29 - time * 0.70) + 0.5 * sin(p.y * 0.21 + time * 0.50)) * (1.0 + 1.5 * back * back);
+                   sin(p.x * 0.29 - time * 0.70) + 0.5 * sin(p.y * 0.21 + time * 0.50));
   vec2 v = at(letters, p + 0.2 * sway * push);
   // swell: the edge moves in and out a little; more under the pointer
   float s = 0.10 * swell * (sin(p.x * 0.55 + time * 0.90) * sin(p.y * 0.60 - time * 0.70) + 0.6 * sin(p.x * 0.23 - p.y * 0.31 + time * 0.50));
-  v = vec2(v.x - s + held, v.y + s);
-  if (hard <= 0.0) return v;
+  v = vec2(v.x - s, v.y + s);
+  if (hard <= 0.0) return vec2(grown(p, v.x), v.y);
   // between soft and hard a letter's strokes slide into place: each picture is read a share of the way along
   // the drift, the soft one pulled toward the proper letter, the proper one toward the soft, and the two mixed
   vec2 t = texture(drift, clamp(p / size, 0.0, 1.0)).rg, d = vec2(t.r, t.g * 8.0 / 3.0 - 4.0);
   v = at(letters, p + hard * d + (1.0 - hard) * 0.2 * sway * push);
   v = vec2(v.x - (1.0 - hard) * s, v.y + (1.0 - hard) * s);  // the proper font does not sway or swell
   v = mix(v, at(solid, p - (1.0 - hard) * d), hard);
-  return vec2(v.x + held, v.y);
+  return vec2(grown(p, v.x), v.y);
 }
 float tall(vec2 p) {                                  // the height of the blob: a round tube lying flat, never quite even
   vec2 v = scene(p);
@@ -571,9 +642,8 @@ void main() {
   vec2 p = (px - origin) / scale;
   float e = max(1.0 / scale, 0.12);                   // a little wider than a pixel: keeps the surface calm
   float field = scene(p).x;
-  float there = smoothstep(0.0, 0.75, come(p));       // coming in: out of nothing
   if (flat_ink > 0.5) {                               // just the shape: black on white, white on black
-    o = vec4(mix(vec3(1.0 - night), vec3(night), there * clamp(0.5 - field * scale / 1.4, 0.0, 1.0)), 1.0);
+    o = vec4(mix(vec3(1.0 - night), vec3(night), clamp(0.5 - field * scale / 1.4, 0.0, 1.0)), 1.0);
     return;
   }
   float gx = (tall(p + vec2(e, 0.0)) - tall(p - vec2(e, 0.0))) / (2.0 * e), gy = (tall(p + vec2(0.0, e)) - tall(p - vec2(0.0, e))) / (2.0 * e);
@@ -587,9 +657,9 @@ void main() {
   v += (0.45 - v) * 0.8 * smoothstep(0.82, 0.94, rim);                                // a pale line at the very edge
   v = clamp(v, 0.0, 1.0);
   vec3 chrome = vec3(v * 0.97, v * 0.985, v);
-  float cover = there * clamp(0.5 - field * scale / 1.4, 0.0, 1.0);
+  float cover = clamp(0.5 - field * scale / 1.4, 0.0, 1.0);
   // the ground: white with a soft shadow down and to the right, or black
-  float shade = there * 0.18 * smoothstep(0.75, -0.45, scene(p - vec2(0.18, 0.42)).x);
+  float shade = 0.18 * smoothstep(0.75, -0.45, scene(p - vec2(0.18, 0.42)).x);
   vec3 ground = mix(vec3(1.0 - shade), vec3(0.0), night);
   o = vec4(mix(ground, chrome, cover), 1.0);
 }`;
@@ -677,6 +747,8 @@ async function texture(layout) {
     gl.uniform2f(U('size'), view.w, view.h); gl.uniform2f(U('cells'), LAYOUTS[view.k].w, LAYOUTS[view.k].h); gl.uniform2f(U('origin'), view.ox, view.oy);
     gl.uniform1f(U('scale'), view.scale); gl.uniform1f(U('height'), canvas.height);
     gl.uniform1f(U('appear'), since0);
+    const hits = LAYOUTS[view.k].hits;                         // a letter's drop: in the middle of the letter, no wider than it, one after the other
+    gl.uniform4fv(U('spot'), Float32Array.from({ length: 64 }, (_, i) => { const b = hits[i >> 2], j = i & 3; return !b ? 0 : j === 0 ? (b[0] + b[2]) / 2 : j === 1 ? (b[1] + b[3]) / 2 : j === 2 ? Math.min(0.3 * (b[3] - b[1]), 0.5 * (b[2] - b[0])) : (i >> 2) * 0.07; }));
     gl.uniform1f(U('time'), time); gl.uniform1f(U('sway'), P.sway); gl.uniform1f(U('swell'), P.swell);
     gl.uniform1f(U('night'), document.body.classList.contains('night') ? 1 : 0);
     gl.uniform1f(U('flat_ink'), flatInk ? 1 : 0);
