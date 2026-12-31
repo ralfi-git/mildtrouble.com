@@ -451,11 +451,12 @@ const P = {
   tall: 0.8,      // share of its height
   near: 2,        // a letter is fully hard while the pointer is within this of it (stroke half-widths; a capital is about 10 tall)
   far: 7,
-  melt: 1.0,
+  stay: 1.2,
+  melt: 0.7,
   lines: 'two',   // one line or two: 'shape' = by the canvas's shape (wide: one line), 'bigger' = whichever comes out bigger, 'two' = always two
 };
 const hash = Object.fromEntries(location.hash.slice(1).split('&').filter(Boolean).map(s => s.split('=')));
-for (const k of ['sway', 'swell', 'speed', 'fill', 'near', 'far', 'melt']) if (k in hash) P[k] = +hash[k];
+for (const k of ['sway', 'swell', 'speed', 'fill', 'near', 'far', 'melt', 'stay']) if (k in hash) P[k] = +hash[k];
 if (matchMedia('(prefers-reduced-motion: reduce)').matches) { P.sway *= 0.4; P.swell *= 0.4; P.speed *= 0.5; }   // the reader asked for less motion
 
 let flatInk = hash.flat !== '0';
@@ -581,6 +582,7 @@ async function texture(layout) {
   const textures = await Promise.all(LAYOUTS.map(texture));
   const solids = await Promise.all(LAYOUTS.map(L => texture({ ...L, src: L.hard })));
   const firm = new Float32Array(16);                           // every letter's hardness now
+  const since = new Float32Array(16);                          // seconds since the pointer last held each letter that hard
   let pointerOn = false;                                       // is the pointer on the page
   const wanted = i => {                                        // how hard letter i should be: by how near the pointer is to it
     const box = pointerOn && LAYOUTS[view.k].hits[i];
@@ -653,7 +655,11 @@ async function texture(layout) {
     if (held) return;
     const dt = Math.min(0.1, (now - last) / 1000); last = now; clock += dt * P.speed;   // the speed slider slows or hurries the clock, without a jump
     if (now - (poke.at || 0) > 250) poke.want = 0;              // the pointer has stopped or left: let go
-    for (let i = 0; i < 16; i++) { const want = wanted(i); firm[i] += (want - firm[i]) * Math.min(1, dt * (want > firm[i] ? 40 : P.melt)); }   // snaps to attention, melts back slowly
+    for (let i = 0; i < 16; i++) {                           // snaps to attention, stays sharp a while, then melts back slowly
+      const want = wanted(i);
+      if (want >= firm[i] - 0.02) { firm[i] += (want - firm[i]) * Math.min(1, dt * 40); since[i] = 0; }
+      else if ((since[i] += dt) > P.stay) firm[i] += (want - firm[i]) * Math.min(1, dt * P.melt);
+    }
     draw(clock);
     requestAnimationFrame(frame);
   }
