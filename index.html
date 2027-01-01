@@ -480,24 +480,26 @@ let to = null;                                    // the move under way
 const pick = n => Math.floor(Math.random() * n);
 function next() {
   const here = SHAPES[state.p];
-  if (state.dark) return makeMove(state.p, state.v, state.p, pick(here.v.length / here.phases) * here.phases, 'open');   // out of the new moon: the first waxing sliver
-  if (state.down && here.phases && state.want === null) {      // the page's start: down to the new moon, a thinner moon each step
-    const phase = state.v % here.phases;
-    if (phase > 0) return makeMove(state.p, state.v, state.p, pick(here.v.length / here.phases) * here.phases + phase - 1, undefined, state.hard);
-    state.down = false;
-    if (here.v[state.v][0].tips) { state.seen = -1; return makeMove(state.p, state.v, state.p, state.v, 'shut', state.hard); }   // the month is counted from this new moon
-  }
-  state.down = false;
+  // back: the month runs the other way round, each moon thinner on the side the logo's moon has its mouth, down to
+  // the new moon, and after it the light comes back on the other side. So the shadow keeps crossing one way, as it
+
+  // the left again after new moon?").
+  const back = state.back, last = here.phases ? here.phases - 1 : 0;
+  if (state.dark) return makeMove(state.p, state.v, state.p, pick(here.v.length / here.phases) * here.phases + (back ? last : 0), 'open');   // out of the new moon: the first sliver
   const full = here.phases ? here.phases + 2 : P.stay;      // moons stay for one full cycle: nine phases, the new moon, and the first sliver again
   let p = state.p, change = false;
   if (state.want !== null && state.want !== p) { p = state.want; change = true; }
   else if (state.auto && state.seen >= full) { p = (p + 1) % SHAPES.length; change = true; }
   state.want = null;
-  if (!change && here.phases && state.v % here.phases === here.phases - 1 && here.v[state.v][0].tips) return makeMove(p, state.v, p, state.v, 'shut', state.hard);   // after the last sliver: the new moon
+  if (change) state.down = false;
+  if (!change && here.phases && state.v % here.phases === (back ? 0 : last) && here.v[state.v][0].tips) {
+    if (state.down) { state.down = false; state.seen = -1; }  // the page's start went down to this new moon: the month is counted from here
+    return makeMove(p, state.v, p, state.v, 'shut', state.hard);
+  }   // after the last sliver: the new moon
   const there = SHAPES[p];
   let vv;
   if (there.phases) {                                        // moons: the next phase, on any of the hand sets
-    const phase = change ? 0 : (state.v % there.phases + 1) % there.phases;
+    const phase = change ? (back ? there.phases - 1 : 0) : (state.v % there.phases + (back ? there.phases - 1 : 1)) % there.phases;
     vv = pick(there.v.length / there.phases) * there.phases + phase;
   } else {
     do { vv = pick(there.v.length); } while (!change && vv === state.v);
@@ -571,7 +573,7 @@ if ('still' in hash) {
   else if (P.arrive === 'melt') { to = makeMove(0, state.v, 0, state.v, undefined, true, true); to.arrival = true; state.hard = true; }
   else if (SHAPES[0].phases) { to = makeMove(0, state.v, 0, state.v); to.entrance = true; to.seconds = P.open + 0.5; }
   else to = next();
-  state.down = !!P.down && P.arrive !== 'grow' && !!SHAPES[0].phases;
+  state.down = state.back = !!P.down && P.arrive !== 'grow' && !!SHAPES[0].phases;
   fresh = true;                                              // from here on, every hand version gets its own small change
   rests(to, 0, 0); settle(to); mark();
   let last = performance.now(), t = 0, clock = 0, shown = false;
