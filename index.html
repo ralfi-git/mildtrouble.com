@@ -132,6 +132,7 @@ const P = {
   wake: 1.6,      // 'soft': seconds the slow drift takes to come in
   vary: 1,        // how much each hand version is changed every time it comes up: 1 = a lean up to 3.4 degrees, 3.5% squash or stretch, slow waves up to 1.5 units. 0 = the stored versions as they are (#vary=0)
   down: 1,
+  leave: 1,
   first: 2,
   rigid: 0.8,     // seconds the rigid shape is held before it starts to melt
   thaw: 1.0,
@@ -140,7 +141,7 @@ const P = {
   loosen: 1.4,
 };
 const hash = Object.fromEntries(location.hash.slice(1).split('&').filter(Boolean).map(s => s.split('=')));
-for (const k of ['wave', 'change', 'stay', 'travel', 'lag', 'spring', 'bounce', 'wiggle', 'beat', 'loosen', 'open', 'rigid', 'thaw', 'rest', 'wake', 'set', 'first', 'vary', 'down']) if (k in hash) P[k] = +hash[k];
+for (const k of ['wave', 'change', 'stay', 'travel', 'lag', 'spring', 'bounce', 'wiggle', 'beat', 'loosen', 'open', 'rigid', 'thaw', 'rest', 'wake', 'set', 'first', 'vary', 'down', 'leave']) if (k in hash) P[k] = +hash[k];
 if (hash.arrive) P.arrive = hash.arrive;
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;      // the reader asked for less motion
 if (calm) { P.wiggle = 0; P.bounce = 0; P.wave *= 2; P.change *= 2; P.travel *= 3; }
@@ -490,6 +491,7 @@ function next() {
   let p = state.p, change = false;
   if (state.want !== null && state.want !== p) { p = state.want; change = true; }
   else if (state.auto && state.seen >= full) { p = (p + 1) % SHAPES.length; change = true; }
+  else if (state.auto && P.leave && here.phases && !state.hard && state.v % here.phases === last / 2) { p = (p + 1) % SHAPES.length; change = true; }   // the full moon has had its turn: on to the next shape
   state.want = null;
   if (change) state.down = false;
   if (!change && here.phases && state.v % here.phases === (back ? 0 : last) && here.v[state.v][0].tips) {
@@ -499,7 +501,7 @@ function next() {
   const there = SHAPES[p];
   let vv;
   if (there.phases) {                                        // moons: the next phase, on any of the hand sets
-    const phase = change ? (back ? there.phases - 1 : 0) : (state.v % there.phases + (back ? there.phases - 1 : 1)) % there.phases;
+    const phase = change ? (back ? P.first : 0) : (state.v % there.phases + (back ? there.phases - 1 : 1)) % there.phases;
     vv = pick(there.v.length / there.phases) * there.phases + phase;
   } else {
     do { vv = pick(there.v.length); } while (!change && vv === state.v);
