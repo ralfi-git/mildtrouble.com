@@ -491,7 +491,7 @@ function next() {
   let p = state.p, change = false;
   if (state.want !== null && state.want !== p) { p = state.want; change = true; }
   else if (state.auto && state.seen >= full) { p = (p + 1) % SHAPES.length; change = true; }
-  else if (state.auto && P.leave && here.phases && !state.hard && state.v % here.phases === last / 2) { p = (p + 1) % SHAPES.length; change = true; }   // the full moon has had its turn: on to the next shape
+  else if (state.auto && P.leave && here.phases && state.v % here.phases === last / 2) { p = (p + 1) % SHAPES.length; change = true; }   // the full moon has had its turn: on to the next shape
   state.want = null;
   if (change) state.down = false;
   if (!change && here.phases && state.v % here.phases === (back ? 0 : last) && here.v[state.v][0].tips) {
