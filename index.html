@@ -131,6 +131,7 @@ const P = {
   rest: 0.5,      // 'soft': seconds the first moon keeps its place before it moves on
   wake: 1.6,      // 'soft': seconds the slow drift takes to come in
   vary: 1,        // how much each hand version is changed every time it comes up: 1 = a lean up to 3.4 degrees, 3.5% squash or stretch, slow waves up to 1.5 units. 0 = the stored versions as they are (#vary=0)
+  down: 1,
   first: 2,
   rigid: 0.8,     // seconds the rigid shape is held before it starts to melt
   thaw: 1.0,
@@ -139,7 +140,7 @@ const P = {
   loosen: 1.4,
 };
 const hash = Object.fromEntries(location.hash.slice(1).split('&').filter(Boolean).map(s => s.split('=')));
-for (const k of ['wave', 'change', 'stay', 'travel', 'lag', 'spring', 'bounce', 'wiggle', 'beat', 'loosen', 'open', 'rigid', 'thaw', 'rest', 'wake', 'set', 'first', 'vary']) if (k in hash) P[k] = +hash[k];
+for (const k of ['wave', 'change', 'stay', 'travel', 'lag', 'spring', 'bounce', 'wiggle', 'beat', 'loosen', 'open', 'rigid', 'thaw', 'rest', 'wake', 'set', 'first', 'vary', 'down']) if (k in hash) P[k] = +hash[k];
 if (hash.arrive) P.arrive = hash.arrive;
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;      // the reader asked for less motion
 if (calm) { P.wiggle = 0; P.bounce = 0; P.wave *= 2; P.change *= 2; P.travel *= 3; }
@@ -480,6 +481,13 @@ const pick = n => Math.floor(Math.random() * n);
 function next() {
   const here = SHAPES[state.p];
   if (state.dark) return makeMove(state.p, state.v, state.p, pick(here.v.length / here.phases) * here.phases, 'open');   // out of the new moon: the first waxing sliver
+  if (state.down && here.phases && state.want === null) {      // the page's start: down to the new moon, a thinner moon each step
+    const phase = state.v % here.phases;
+    if (phase > 0) return makeMove(state.p, state.v, state.p, pick(here.v.length / here.phases) * here.phases + phase - 1, undefined, state.hard);
+    state.down = false;
+    if (here.v[state.v][0].tips) { state.seen = -1; return makeMove(state.p, state.v, state.p, state.v, 'shut', state.hard); }   // the month is counted from this new moon
+  }
+  state.down = false;
   const full = here.phases ? here.phases + 2 : P.stay;      // moons stay for one full cycle: nine phases, the new moon, and the first sliver again
   let p = state.p, change = false;
   if (state.want !== null && state.want !== p) { p = state.want; change = true; }
@@ -563,6 +571,7 @@ if ('still' in hash) {
   else if (P.arrive === 'melt') { to = makeMove(0, state.v, 0, state.v, undefined, true, true); to.arrival = true; state.hard = true; }
   else if (SHAPES[0].phases) { to = makeMove(0, state.v, 0, state.v); to.entrance = true; to.seconds = P.open + 0.5; }
   else to = next();
+  state.down = !!P.down && P.arrive !== 'grow' && !!SHAPES[0].phases;
   fresh = true;                                              // from here on, every hand version gets its own small change
   rests(to, 0, 0); settle(to); mark();
   let last = performance.now(), t = 0, clock = 0, shown = false;
