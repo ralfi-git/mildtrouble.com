@@ -16,19 +16,18 @@
 <link rel="icon" href="favicon.ico" sizes="32x32">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
-<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#0c1014">
+<meta name="color-scheme" content="dark">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
-  :root { --paper: #fff; --ink: #000; --note: #8a8a8a; }
+  :root { --paper: #0c1014; --ink: #fff; --note: #777; }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; background: var(--paper); color: var(--ink); }
   /* a finger held on the shape or the name firms it up: it must not start the phone's text selection, its Copy / Look Up bar or a grey tap flash */
   html { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
   body { font: 11px/1.35 ui-monospace, "SF Mono", Menlo, Consolas, monospace; -webkit-font-smoothing: antialiased;
          display: flex; flex-direction: column; height: 100dvh; overflow: hidden; }
-  body.night { --paper: #000; --ink: #fff; --note: #777; }
+  body.night { --paper: #0c1014; --ink: #fff; --note: #777; }
   header { display: flex; justify-content: space-between; align-items: baseline; gap: 8px 24px; flex-wrap: wrap; padding: 18px 20px 0; }
   h1 { margin: 0; font: inherit; letter-spacing: 0.08em; text-transform: uppercase; }
   .stage { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
@@ -55,7 +54,6 @@
   .letters-on .letters, .letters-on .plain, .letters-on.plainmark .unseen { opacity: 1; }
   @keyframes anyway { to { opacity: 1; } }
   [hidden] { display: none; }
-  @media (prefers-color-scheme: dark) { :root { --paper: #000; --ink: #fff; --note: #777; } }
   .stage { padding: 3dvh 0 calc(4dvh + env(safe-area-inset-bottom)); }
   .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   /* The first moon and the name are drawn into the page itself, two small still pictures that are there the moment
@@ -66,14 +64,40 @@
   .letters { position: relative; }
   .letters canvas { opacity: 0; }
   .letters-on .letters canvas { opacity: 1; }
-  .first-moon { display: block; width: min(88vw, 40dvh); height: min(88vw, 40dvh); margin-bottom: calc(-1 * min(88vw, 40dvh)); fill: var(--ink); }
-  .first-name { position: absolute; left: 5%; top: 10%; width: 90%; height: 80%; fill: var(--ink); }
-  .shape-on .first-moon { visibility: hidden; }
+  .first-moon { display: block; width: min(88vw, 40dvh); height: min(88vw, 40dvh); margin-bottom: calc(-1 * min(88vw, 40dvh)); fill: #7b8494; }
+  .first-name { position: absolute; left: 5%; top: 10%; width: 90%; height: 80%; fill: #7b8494; }
+  .shape-on:not(.chrome) .first-moon, .metal-on .first-moon { visibility: hidden; }
   .letters-on .first-name { display: none; }
   .plainmark .first-name { display: block; }
+  /* the shape in chrome: its flat canvas keeps working underneath, unseen, and the chrome is painted over it */
+  .stage { position: relative; }
+  #view-chrome { position: absolute; pointer-events: none; display: none; }
+  .chrome #view-chrome { display: block; }
+  .chrome:not(.metal-on) #view-chrome { visibility: hidden; }   /* until its first picture is painted: an unpainted canvas is a black box */
+  .chrome #view { opacity: 0; }
+  body.night:not(.chrome) #view { mix-blend-mode: screen; }
 </style>
 </head>
 <body>
+<script>if (true) document.body.classList.add('night');</script>
+<script>
+window.room = { yaw: 0, pitch: 0, px: 0, py: 0, tx: 0, ty: 0, fixed: null, finish: 1 };
+(() => {
+  const room = window.room, asked = new URLSearchParams(location.hash.slice(1)), at = asked.get('room');
+  room.finish = { chrome: 2, room: 0 }[asked.get('finish')] ?? 1;
+  addEventListener('DOMContentLoaded', () => { const b = document.getElementById('finish'); if (!b) return; const say = () => { b.textContent = room.finish === 1 ? 'Bead blast' : room.finish === 2 ? 'Chrome' : 'Room mirror'; }; say(); b.onclick = () => { room.finish = room.finish === 1 ? 2 : 1; say(); }; });
+  if (at) { room.fixed = at.split(',').map(Number); room.yaw = room.fixed[0] || 0; room.pitch = room.fixed[1] || 0; return; }
+  addEventListener('pointermove', e => { room.px = e.clientX / innerWidth * 2 - 1; room.py = e.clientY / innerHeight * 2 - 1; });
+  const tilt = e => { if (e.gamma == null) return; room.tx = Math.max(-1, Math.min(1, e.gamma / 35)); room.ty = Math.max(-1, Math.min(1, (e.beta - 45) / 35)); };
+  const D = window.DeviceOrientationEvent;
+  if (!(D && D.requestPermission)) addEventListener('deviceorientation', tilt);
+  (function sway(now) {
+    const t = now / 1000, yaw = 0.55 * Math.sin(t * 0.23) + 0.9 * room.px + 1.1 * room.tx, pitch = 0.16 * Math.sin(t * 0.17 + 1) - 0.40 * room.py - 0.55 * room.ty;
+    room.yaw += (yaw - room.yaw) * 0.06; room.pitch += (pitch - room.pitch) * 0.06;
+    requestAnimationFrame(sway);
+  })(0);
+})();
+</script>
 <script>if (location.hash.includes('still=')) document.body.className = 'shape-on letters-on';   // a still for a picture: everything there at once, no coming in</script>
 <h1 class="unseen">Mild Trouble</h1>
 <div hidden>
@@ -96,7 +120,7 @@
 // day or dark, as the device is set (a still for a picture, #still, takes &night=1 instead)
 if (!location.hash.includes('still=')) {
   const dark = matchMedia('(prefers-color-scheme: dark)');
-  const follow = () => document.body.classList.toggle('night', dark.matches);
+  const follow = () => document.body.classList.add('night');
   follow(); dark.addEventListener('change', follow);
 }
 // a finger held down is for firming up, nothing else: no selection, no press-and-hold menu
@@ -393,6 +417,7 @@ function advance(mv, t, clock, dt) {                          // one frame: move
 }
 function draw(mv) {
   const size = canvas.width, k = size / (100 * (1 + 2 * P.pad)), o = 100 * P.pad * k;
+  window.skin = { mv, k, o, size };               // for the chrome: the points this picture is drawn from
   const night = document.body.classList.contains('night');
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1;
   ctx.fillStyle = night ? '#000' : '#fff'; ctx.fillRect(0, 0, size, size);
@@ -630,7 +655,7 @@ for (const k of ['sway', 'swell', 'speed', 'fill', 'near', 'far', 'melt', 'stay'
 if (hash.arrive) P.arrive = hash.arrive;
 if (matchMedia('(prefers-reduced-motion: reduce)').matches) { P.sway *= 0.4; P.swell *= 0.4; P.speed *= 0.5; }   // the reader asked for less motion
 
-let flatInk = hash.flat !== '0';
+let flatInk = hash.flat === '1';
 const LAYOUTS = JSON.parse(document.getElementById('letters').textContent);
 const canvas = document.getElementById('letters-view');
 const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, preserveDrawingBuffer: 'lstill' in hash });
@@ -725,6 +750,86 @@ float tall(vec2 p) {                                  // the height of the blob:
   float t = clamp(depth / ridge, 0.0, 1.0);
   return ridge * sqrt(1.0 - (1.0 - t) * (1.0 - t));
 }
+uniform vec4 room;                                           // the studio turned round, and up or down; the finish (0 mirror, 1 bead blast); canvas pixels per CSS pixel
+float panel(vec2 at, vec2 mid, vec2 half_, float soft) {     // a light panel on the studio's wall, soft at its edges
+  vec2 d = abs(at - mid) - half_;
+  return (1.0 - smoothstep(-soft, soft, d.x)) * (1.0 - smoothstep(-soft, soft, d.y));
+}
+vec3 studio(vec3 d) {                                        // what is seen along d. x right, y up, z back past the viewer
+  vec2 at = vec2(atan(d.x, d.z), asin(clamp(d.y, -1.0, 1.0)));             // the way round from behind the viewer, and the height
+  vec3 c = vec3(mix(0.13, 0.40, smoothstep(0.0, 1.2, at.y)));              // walls, lighter toward the ceiling
+  c = mix(c, vec3(0.010 + 0.09 * smoothstep(0.0, -1.2, at.y)), smoothstep(0.035, -0.035, at.y));   // a dark skirting, then the floor
+  c += vec3(1.00, 1.02, 1.06) * 7.0 * panel(at, vec2(-0.80, 0.78), vec2(0.42, 0.24), 0.05);   // the key: a big soft box up and to the left
+  c += vec3(1.05, 1.00, 0.96) * 3.2 * panel(at, vec2(1.40, 0.28), vec2(0.07, 0.60), 0.03);    // a tall strip to the right
+  c += vec3(1.00, 1.00, 1.00) * 1.25 * smoothstep(1.0, 0.1, length((at - vec2(0.15, 0.10)) / vec2(0.95, 0.62)));   // a wide soft glow behind the viewer: what flat faces see (a square window read as a box on the big shapes)
+  c += vec3(0.95, 1.00, 1.08) * 4.5 * panel(at, vec2(-2.45, 0.40), vec2(0.10, 0.36), 0.03);   // a thin strip far round to the left
+  c += vec3(1.00, 1.00, 1.00) * 0.8 * panel(at, vec2(0.70, -0.78), vec2(0.75, 0.16), 0.08);   // light lying on the floor
+  return c;
+}
+vec3 turned(vec3 r) {                                        // a direction, in the room as it is turned now
+  float cy = cos(room.x), sy = sin(room.x), cp = cos(room.y + 0.22), sp = sin(room.y + 0.22);
+  r = vec3(cy * r.x + sy * r.z, r.y, cy * r.z - sy * r.x);
+  return vec3(r.x, cp * r.y + sp * r.z, cp * r.z - sp * r.y);
+}
+float speck(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+float speck2(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.y); }   // a second, unrelated scatter: two of the first, offset, drew a weave
+float dimples(vec2 p) {                                      // soft random bumps, one to a unit of p
+  vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(speck(i), speck(i + vec2(1.0, 0.0)), f.x), mix(speck(i + vec2(0.0, 1.0)), speck(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+float body_ = 1.0;
+void grainAt(out vec2 a, out vec2 b, out float w);           // where on the metal's skin this pixel is (two places, and how far the first has dissolved into the second)
+vec4 skinOf(vec2 px) {                                       // the blasted skin at a place on the metal. xy: its tilt, z: its mottle, w: a grain that catches a lamp
+  vec2 cell = floor(px * 2.0);                               // grains half a CSS pixel across: a first pass, at 0.8 px and smooth, read as frost
+  vec2 tilt = vec2(speck(cell), speck2(cell)) - 0.5 + 0.5 * (vec2(dimples(px * 0.30 + 7.0), dimples(px * 0.30 + 53.0)) - 0.5);
+  float grain = speck2(cell + 17.0);
+  return vec4(tilt, dimples(px * 0.5 + 11.0) - 0.5, 0.30 * smoothstep(0.96, 1.0, grain) + 0.08 * (grain - 0.5));
+}
+vec3 blasted(vec3 n) {
+  vec2 pa, pb; float w; grainAt(pa, pb, w);
+  vec4 sk = skinOf(pa);
+  if (w > 0.001) { vec4 to = skinOf(pb); sk = vec4(mix(sk.xyz, to.xyz, w) * inversesqrt((1.0 - w) * (1.0 - w) + w * w), mix(sk.w, to.w, w)); }   // half way through, the two grains would average out flat: kept as rough
+  float steep = length(n.xy);
+  vec2 lean = n.xy * (0.50 + 0.50 * smoothstep(0.30, 0.85, steep) * body_);   // flat on the face, the full curve only at the edge; on a thin tip, no curve (see body_)
+  vec3 m = normalize(vec3(lean + 0.20 * sk.xy, mix(1.0, max(n.z, 0.05), body_)));
+  vec3 r = turned(vec3(2.0 * m.z * m.x, 2.0 * m.z * m.y, 2.0 * m.z * m.z - 1.0));
+  float cool = pow(max(dot(r, normalize(vec3(-0.62, 0.50, 0.60))), 0.0), 2.2);
+  float warm = pow(max(dot(r, normalize(vec3(0.80, -0.30, 0.52))), 0.0), 2.6);
+  vec3 c = vec3(0.060, 0.066, 0.076) + vec3(0.42, 0.53, 0.74) * 0.80 * cool + vec3(0.64, 0.51, 0.38) * 0.52 * warm;   // a mid grey metal, as in the photo: first pass was near white
+  c *= 1.0 + 0.24 * sk.z;                             // the blasted skin is not one grey
+  c += (cool + 0.6 * warm) * sk.w;   // grains that catch a lamp
+  return pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2));
+}
+vec3 polished(vec3 n);
+float band(float u, float lo, float hi, float feather);
+vec3 silvered(vec3 n) {
+  float u = -0.64 * n.x + 0.77 * n.y, side = 0.77 * n.x + 0.64 * n.y, rim = 1.0 - n.z;
+  float lean = -0.42 * n.x + 0.80 * n.y;
+  float walls = mix(0.66, 1.0, smoothstep(-0.14, 0.55, lean));
+  walls *= 1.0 - 0.28 * band(lean, 0.24, 0.38, 0.05);
+  float floor_ = mix(0.07, 0.60, smoothstep(-0.18, -0.95, lean));
+  float v = mix(floor_, walls, smoothstep(-0.19, -0.13, lean));
+  v += 0.25 * band(u, 0.40, 0.70, 0.07) * clamp((0.8 - abs(side)) / 0.25, 0.0, 1.0);
+  v *= 1.0 - 0.45 * exp(-pow((rim - 0.70) / 0.08, 2.0));
+  v += (0.45 - v) * 0.8 * smoothstep(0.82, 0.94, rim);
+  v = clamp(v, 0.0, 1.0);
+  return vec3(v * 0.97, v * 0.985, v);
+}
+vec3 mirror(vec3 n) { return room.z > 1.5 ? silvered(n) : room.z > 0.5 ? blasted(n) : polished(n); }   // the finish: 2 the original chrome, 1 bead blast, 0 the room mirror
+vec3 polished(vec3 n) {                                      // the mirror metal at a bit of surface whose normal is n (z toward the viewer)
+  vec3 r = vec3(2.0 * n.z * n.x, 2.0 * n.z * n.y, 2.0 * n.z * n.z - 1.0);  // the line of sight, bounced
+  r = turned(r);
+  vec3 c = studio(r) * (0.80 + 0.20 * pow(1.0 - n.z, 5.0));                // edges mirror a little more than faces
+  c = (c * (2.51 * c + 0.03)) / (c * (2.43 * c + 0.59) + 0.14);            // the brights rolled off, as film does
+  c = pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2));
+  return c + (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0;   // a grain, against banding
+}
+void grainAt(out vec2 a, out vec2 b, out float w) {          // the letters: the place their picture is read from, sway and all
+  vec2 p = (vec2(gl_FragCoord.x, height - gl_FragCoord.y) - origin) / scale;
+  vec2 push = vec2(sin(p.y * 0.33 + time * 0.80) + 0.5 * sin(p.x * 0.19 - time * 0.60),
+                   sin(p.x * 0.29 - time * 0.70) + 0.5 * sin(p.y * 0.21 + time * 0.50));
+  a = b = (p + (1.0 - clamp(hardness(p), 0.0, 1.0)) * 0.2 * sway * push) * scale / room.w; w = 0.0;
+}
 float band(float u, float lo, float hi, float feather) { return clamp((u - lo) / feather, 0.0, 1.0) * clamp((hi - u) / feather, 0.0, 1.0); }
 void main() {
   vec2 px = vec2(gl_FragCoord.x, height - gl_FragCoord.y);
@@ -732,24 +837,17 @@ void main() {
   float e = max(1.0 / scale, 0.12);                   // a little wider than a pixel: keeps the surface calm
   float field = scene(p).x;
   if (flat_ink > 0.5) {                               // just the shape: black on white, white on black
-    o = vec4(mix(vec3(1.0 - night), vec3(night), clamp(0.5 - field * scale / 1.4, 0.0, 1.0)), 1.0);
+    o = vec4(mix(mix(vec3(1.0), vec3(0.0471, 0.0627, 0.0784), night), vec3(night), clamp(0.5 - field * scale / 1.4, 0.0, 1.0)), 1.0);
     return;
   }
   float gx = (tall(p + vec2(e, 0.0)) - tall(p - vec2(e, 0.0))) / (2.0 * e), gy = (tall(p + vec2(0.0, e)) - tall(p - vec2(0.0, e))) / (2.0 * e);
   vec3 n = normalize(vec3(-gx, gy, 1.0));             // n.y: up is positive
   // the same clean chrome as fluid_font.chrome(): light from the upper left
-  float u = -0.64 * n.x + 0.77 * n.y, side = 0.77 * n.x + 0.64 * n.y, rim = 1.0 - n.z;
-  float v = 0.05 + 0.18 * exp(-pow((u - 0.12) / 0.40, 2.0));                          // black body with a soft grey sheen
-  v += 0.95 * band(u, 0.32, 0.70, 0.07) * clamp((0.8 - abs(side)) / 0.25, 0.0, 1.0);  // one long white light, clean edged
-  v += 0.30 * band(u, -0.74, -0.46, 0.08);                                            // a grey bounce on the far side
-  v *= 1.0 - 0.45 * exp(-pow((rim - 0.70) / 0.08, 2.0));                              // a dark line just inside the edge
-  v += (0.45 - v) * 0.8 * smoothstep(0.82, 0.94, rim);                                // a pale line at the very edge
-  v = clamp(v, 0.0, 1.0);
-  vec3 chrome = vec3(v * 0.97, v * 0.985, v);
+  vec3 chrome = mirror(n);
   float cover = clamp(0.5 - field * scale / 1.4, 0.0, 1.0);
   // the ground: white with a soft shadow down and to the right, or black
   float shade = 0.18 * smoothstep(0.75, -0.45, scene(p - vec2(0.18, 0.42)).x);
-  vec3 ground = mix(vec3(1.0 - shade), vec3(0.0), night);
+  vec3 ground = mix(vec3(1.0 - shade), vec3(0.0471, 0.0627, 0.0784), night);
   o = vec4(mix(ground, chrome, cover), 1.0);
 }`;
 
@@ -813,7 +911,7 @@ async function texture(layout) {
 
   let view = null;
   function layout() {
-    const dpr = Math.min(devicePixelRatio || 1, 2), W = canvas.clientWidth, H = canvas.clientHeight;   // the canvas fills the window here, a strip on the shapes page
+    const dpr = Math.min(devicePixelRatio || 1, 3), W = canvas.clientWidth, H = canvas.clientHeight;   // the canvas fills the window here, a strip on the shapes page
     canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
     const fit = ({ box }) => Math.min(canvas.width * P.fill / (box[2] - box[0]), canvas.height * P.tall / (box[3] - box[1]));
     const k = P.lines === 'two' ? 0 : P.lines === 'bigger' ? +(fit(LAYOUTS[1]) > fit(LAYOUTS[0])) : W / H > 1.5 ? 0 : 1, L = LAYOUTS[k];   // one line in a wide window, two lines in a tall one
@@ -849,7 +947,7 @@ async function texture(layout) {
     const hits = LAYOUTS[view.k].hits;                         // a letter's drop: in the middle of the letter, no wider than it, one after the other
     gl.uniform4fv(U('spot'), Float32Array.from({ length: 64 }, (_, i) => { const b = hits[i >> 2], j = i & 3; return !b ? 0 : j === 0 ? (b[0] + b[2]) / 2 : j === 1 ? (b[1] + b[3]) / 2 : j === 2 ? Math.min(0.3 * (b[3] - b[1]), 0.5 * (b[2] - b[0])) : Math.hypot(b[2] - b[0], b[3] - b[1]) / 2; }));
     gl.uniform1f(U('time'), time); gl.uniform1f(U('sway'), P.sway * wake); gl.uniform1f(U('swell'), P.swell * wake);
-    gl.uniform1f(U('night'), document.body.classList.contains('night') ? 1 : 0);
+    gl.uniform1f(U('night'), document.body.classList.contains('night') ? 1 : 0); gl.uniform4f(U('room'), window.room.yaw, window.room.pitch, window.room.finish, gl.canvas.width / Math.max(1, gl.canvas.clientWidth));
     gl.uniform1f(U('flat_ink'), flatInk ? 1 : 0);
     gl.uniform3f(U('poke'), poke.x, poke.y, poke.z);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
@@ -901,6 +999,253 @@ async function texture(layout) {
   }
   requestAnimationFrame(frame);
 })();
+})();
+</script>
+
+<script>
+(() => {
+  const P = {
+    cells: 1024,                 // the most pixels the blurs get across; up to that they are as big as the shape is on the screen
+    blur: [1.0, 2.6, 7, 18],     // each blur's own standard deviation, in the shape's units (its box is 100, the picture 128); each is made from the one before, so they add up to about 1, 2.8, 7.5 and 19.5
+    shoulder: 0.016,             // the round edge's height, as a share of the picture's width (its width is about twice the first blur)
+    body: [0.035, 0.07, 0.16],   // how much the three wider blurs lift the body: the tube of a thin stroke, the swell of a petal, the cushion of a whole moon
+  };
+  const src = document.getElementById('view'), cv = document.createElement('canvas');
+  cv.id = 'view-chrome'; src.after(cv);
+  const gl = cv.getContext('webgl2', { antialias: false, alpha: false });
+  const metal = document.getElementById('metal') || document.createElement('button'), skin = document.getElementById('skin');   // the clean page has no such button
+  const hash = Object.fromEntries(new URLSearchParams(location.hash.slice(1)));
+  const floats = gl && (gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'));
+  if (!gl || !floats) { metal.hidden = true; return; }         // no chrome here: the flat shape stays
+  let on = hash.flat !== '1';
+  const show = () => { document.body.classList.toggle('chrome', on); metal.setAttribute('aria-pressed', String(on)); };
+  metal.onclick = () => { on = !on; show(); if (skin) skin.click(); };   // the lettering's own switch goes with it
+  show();
+
+  const VERT = `#version 300 es
+in vec2 p; out vec2 q;
+void main() { q = vec2(p.x, -p.y) * 0.5 + 0.5; gl_Position = vec4(p, 0.0, 1.0); }`;   // q: 0,0 at the top left, like the canvas
+  const BLUR = `#version 300 es
+precision highp float;
+uniform sampler2D tex; uniform vec2 dir; uniform float first, night;
+in vec2 q; out vec4 o;
+void main() {
+  float sum = 0.0, all = 0.0;
+  for (int i = -12; i <= 12; i++) {
+    float w = exp(-0.5 * float(i * i) / 16.0);               // 12 steps = 3 standard deviations
+    float v = texture(tex, q + dir * float(i)).r;
+    sum += w * (first > 0.5 ? mix(v, 1.0 - v, night) : v); all += w;
+  }
+  o = vec4(sum / all, 0.0, 0.0, 1.0);
+}`;
+  const SHADE = `#version 300 es
+precision highp float;
+uniform sampler2D ink, b0, b1, b2, b3; uniform float night, cells; uniform vec4 reach;
+in vec2 q; out vec4 o;
+float smoothRead(sampler2D tex, vec2 uv, float n) {         // between the pixels along curves, so the chrome has no facets
+  vec2 st = uv * n - 0.5, i = floor(st), f = st - i;
+  vec2 w0 = (1.0 - f) * (1.0 - f) * (1.0 - f) / 6.0, w1 = (4.0 - 6.0 * f * f + 3.0 * f * f * f) / 6.0;
+  vec2 w2 = (1.0 + 3.0 * f + 3.0 * f * f - 3.0 * f * f * f) / 6.0, w3 = f * f * f / 6.0;
+  vec2 g0 = w0 + w1, g1 = w2 + w3;
+  vec2 a = (i - 0.5 + w1 / g0) / n, b = (i + 1.5 + w3 / g1) / n;
+  return g0.y * (g0.x * texture(tex, a).r + g1.x * texture(tex, vec2(b.x, a.y)).r)
+       + g1.y * (g0.x * texture(tex, vec2(a.x, b.y)).r + g1.x * texture(tex, b).r);
+}
+float shoulder(vec2 p) {                                    // a quarter circle at the very edge, from the finest blur
+  float t = clamp((0.5 - smoothRead(b0, p, cells)) * 2.0, 0.0, 1.0);
+  return sqrt(1.0 - (1.0 - t) * (1.0 - t));
+}
+vec2 slope(sampler2D tex, vec2 p, float n, float e) {       // how fast a blur rises, measured across a step that suits its width
+  return vec2(smoothRead(tex, p - vec2(e, 0.0), n) - smoothRead(tex, p + vec2(e, 0.0), n),
+              smoothRead(tex, p - vec2(0.0, e), n) - smoothRead(tex, p + vec2(0.0, e), n)) / (2.0 * e);
+}
+uniform vec4 room;                                           // the studio turned round, and up or down; the finish (0 mirror, 1 bead blast); canvas pixels per CSS pixel
+float panel(vec2 at, vec2 mid, vec2 half_, float soft) {     // a light panel on the studio's wall, soft at its edges
+  vec2 d = abs(at - mid) - half_;
+  return (1.0 - smoothstep(-soft, soft, d.x)) * (1.0 - smoothstep(-soft, soft, d.y));
+}
+vec3 studio(vec3 d) {                                        // what is seen along d. x right, y up, z back past the viewer
+  vec2 at = vec2(atan(d.x, d.z), asin(clamp(d.y, -1.0, 1.0)));             // the way round from behind the viewer, and the height
+  vec3 c = vec3(mix(0.13, 0.40, smoothstep(0.0, 1.2, at.y)));              // walls, lighter toward the ceiling
+  c = mix(c, vec3(0.010 + 0.09 * smoothstep(0.0, -1.2, at.y)), smoothstep(0.035, -0.035, at.y));   // a dark skirting, then the floor
+  c += vec3(1.00, 1.02, 1.06) * 7.0 * panel(at, vec2(-0.80, 0.78), vec2(0.42, 0.24), 0.05);   // the key: a big soft box up and to the left
+  c += vec3(1.05, 1.00, 0.96) * 3.2 * panel(at, vec2(1.40, 0.28), vec2(0.07, 0.60), 0.03);    // a tall strip to the right
+  c += vec3(1.00, 1.00, 1.00) * 1.25 * smoothstep(1.0, 0.1, length((at - vec2(0.15, 0.10)) / vec2(0.95, 0.62)));   // a wide soft glow behind the viewer: what flat faces see (a square window read as a box on the big shapes)
+  c += vec3(0.95, 1.00, 1.08) * 4.5 * panel(at, vec2(-2.45, 0.40), vec2(0.10, 0.36), 0.03);   // a thin strip far round to the left
+  c += vec3(1.00, 1.00, 1.00) * 0.8 * panel(at, vec2(0.70, -0.78), vec2(0.75, 0.16), 0.08);   // light lying on the floor
+  return c;
+}
+vec3 turned(vec3 r) {                                        // a direction, in the room as it is turned now
+  float cy = cos(room.x), sy = sin(room.x), cp = cos(room.y + 0.22), sp = sin(room.y + 0.22);
+  r = vec3(cy * r.x + sy * r.z, r.y, cy * r.z - sy * r.x);
+  return vec3(r.x, cp * r.y + sp * r.z, cp * r.z - sp * r.y);
+}
+float speck(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+float speck2(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.y); }   // a second, unrelated scatter: two of the first, offset, drew a weave
+float dimples(vec2 p) {                                      // soft random bumps, one to a unit of p
+  vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(speck(i), speck(i + vec2(1.0, 0.0)), f.x), mix(speck(i + vec2(0.0, 1.0)), speck(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+float body_ = 1.0;
+void grainAt(out vec2 a, out vec2 b, out float w);           // where on the metal's skin this pixel is (two places, and how far the first has dissolved into the second)
+vec4 skinOf(vec2 px) {                                       // the blasted skin at a place on the metal. xy: its tilt, z: its mottle, w: a grain that catches a lamp
+  vec2 cell = floor(px * 2.0);                               // grains half a CSS pixel across: a first pass, at 0.8 px and smooth, read as frost
+  vec2 tilt = vec2(speck(cell), speck2(cell)) - 0.5 + 0.5 * (vec2(dimples(px * 0.30 + 7.0), dimples(px * 0.30 + 53.0)) - 0.5);
+  float grain = speck2(cell + 17.0);
+  return vec4(tilt, dimples(px * 0.5 + 11.0) - 0.5, 0.30 * smoothstep(0.96, 1.0, grain) + 0.08 * (grain - 0.5));
+}
+vec3 blasted(vec3 n) {
+  vec2 pa, pb; float w; grainAt(pa, pb, w);
+  vec4 sk = skinOf(pa);
+  if (w > 0.001) { vec4 to = skinOf(pb); sk = vec4(mix(sk.xyz, to.xyz, w) * inversesqrt((1.0 - w) * (1.0 - w) + w * w), mix(sk.w, to.w, w)); }   // half way through, the two grains would average out flat: kept as rough
+  float steep = length(n.xy);
+  vec2 lean = n.xy * (0.50 + 0.50 * smoothstep(0.30, 0.85, steep) * body_);   // flat on the face, the full curve only at the edge; on a thin tip, no curve (see body_)
+  vec3 m = normalize(vec3(lean + 0.20 * sk.xy, mix(1.0, max(n.z, 0.05), body_)));
+  vec3 r = turned(vec3(2.0 * m.z * m.x, 2.0 * m.z * m.y, 2.0 * m.z * m.z - 1.0));
+  float cool = pow(max(dot(r, normalize(vec3(-0.62, 0.50, 0.60))), 0.0), 2.2);
+  float warm = pow(max(dot(r, normalize(vec3(0.80, -0.30, 0.52))), 0.0), 2.6);
+  vec3 c = vec3(0.060, 0.066, 0.076) + vec3(0.42, 0.53, 0.74) * 0.80 * cool + vec3(0.64, 0.51, 0.38) * 0.52 * warm;   // a mid grey metal, as in the photo: first pass was near white
+  c *= 1.0 + 0.24 * sk.z;                             // the blasted skin is not one grey
+  c += (cool + 0.6 * warm) * sk.w;   // grains that catch a lamp
+  return pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2));
+}
+vec3 polished(vec3 n);
+float band(float u, float lo, float hi, float feather);
+vec3 silvered(vec3 n) {
+  float u = -0.64 * n.x + 0.77 * n.y, side = 0.77 * n.x + 0.64 * n.y, rim = 1.0 - n.z;
+  float lean = -0.42 * n.x + 0.80 * n.y;
+  float walls = mix(0.66, 1.0, smoothstep(-0.14, 0.55, lean));
+  walls *= 1.0 - 0.28 * band(lean, 0.24, 0.38, 0.05);
+  float floor_ = mix(0.07, 0.60, smoothstep(-0.18, -0.95, lean));
+  float v = mix(floor_, walls, smoothstep(-0.19, -0.13, lean));
+  v += 0.25 * band(u, 0.40, 0.70, 0.07) * clamp((0.8 - abs(side)) / 0.25, 0.0, 1.0);
+  v *= 1.0 - 0.45 * exp(-pow((rim - 0.70) / 0.08, 2.0));
+  v += (0.45 - v) * 0.8 * smoothstep(0.82, 0.94, rim);
+  v = clamp(v, 0.0, 1.0);
+  return vec3(v * 0.97, v * 0.985, v);
+}
+vec3 mirror(vec3 n) { return room.z > 1.5 ? silvered(n) : room.z > 0.5 ? blasted(n) : polished(n); }   // the finish: 2 the original chrome, 1 bead blast, 0 the room mirror
+vec3 polished(vec3 n) {                                      // the mirror metal at a bit of surface whose normal is n (z toward the viewer)
+  vec3 r = vec3(2.0 * n.z * n.x, 2.0 * n.z * n.y, 2.0 * n.z * n.z - 1.0);  // the line of sight, bounced
+  r = turned(r);
+  vec3 c = studio(r) * (0.80 + 0.20 * pow(1.0 - n.z, 5.0));                // edges mirror a little more than faces
+  c = (c * (2.51 * c + 0.03)) / (c * (2.43 * c + 0.59) + 0.14);            // the brights rolled off, as film does
+  c = pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2));
+  return c + (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0;   // a grain, against banding
+}
+uniform vec4 skinA; uniform vec3 skinB;                      // the stiff skin: a turn, a slide, and the picture's width in CSS pixels
+void grainAt(out vec2 a, out vec2 b, out float w) {          // the shape: the screen's place, slid and turned as the shape has been
+  vec2 here = q * skinB.z;
+  a = b = vec2(dot(skinA.xy, here), dot(skinA.zw, here)) + skinB.xy; w = 0.0;
+}
+float band(float u, float lo, float hi, float feather) { return clamp((u - lo) / feather, 0.0, 1.0) * clamp((hi - u) / feather, 0.0, 1.0); }
+void main() {
+  float e = reach.x;
+  vec2 g = SHOULDER * vec2(shoulder(q + vec2(e, 0.0)) - shoulder(q - vec2(e, 0.0)), shoulder(q + vec2(0.0, e)) - shoulder(q - vec2(0.0, e))) / (2.0 * e)
+         + BODY1 * slope(b1, q, cells / 2.0, reach.y) + BODY2 * slope(b2, q, cells / 4.0, reach.z) + BODY3 * slope(b3, q, cells / 8.0, reach.w);
+  float gx = g.x, gy = g.y;
+  vec3 n = normalize(vec3(-gx, gy, 1.0));                   // n.y: up is positive
+  body_ = smoothstep(0.20, 0.45, 1.0 - smoothRead(b1, q, cells / 2.0));   // how much metal is near: half at a straight edge, less on a tip
+  vec3 chrome = mirror(n);
+  float here = texture(ink, q).r, cover = mix(1.0 - here, here, night);
+  float shade = 0.18 * smoothstep(0.08, 0.75, 1.0 - smoothRead(b1, q - vec2(0.012, 0.028), cells / 2.0));   // a soft shadow down and to the right
+  vec3 ground = mix(vec3(1.0 - shade), vec3(0.0471, 0.0627, 0.0784), night);
+  o = vec4(mix(ground, chrome, cover), 1.0);
+}`.replace('SHOULDER', P.shoulder.toFixed(4)).replace('BODY1', P.body[0].toFixed(4)).replace('BODY2', P.body[1].toFixed(4)).replace('BODY3', P.body[2].toFixed(4));
+  function program(frag) {
+    const sh = (type, text) => { const s = gl.createShader(type); gl.shaderSource(s, text); gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
+    const prog = gl.createProgram(); gl.attachShader(prog, sh(gl.VERTEX_SHADER, VERT)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, frag));
+    gl.bindAttribLocation(prog, 0, 'p'); gl.linkProgram(prog);
+    return prog;
+  }
+  let blur, shade;
+  try { blur = program(BLUR); shade = program(SHADE); } catch (err) { console.error(String(err)); metal.hidden = true; on = false; show(); return; }
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+
+  const fine = gl.getExtension('EXT_color_buffer_float') && gl.getExtension('OES_texture_float_linear');   // 32-bit numbers, where the device can blend them
+  let N = 0, levels = [];
+  const soft = (tex, min) => { for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, min], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); return tex; };
+  const inkTex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, inkTex); soft(inkTex, gl.LINEAR_MIPMAP_LINEAR);
+  function target(n) {                                         // a picture to paint a blur into
+    const tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, fine ? gl.R32F : gl.R16F, n, n, 0, gl.RED, fine ? gl.FLOAT : gl.HALF_FLOAT, null); soft(tex, gl.LINEAR);
+    const fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+    return { tex, fb, n };
+  }
+  function sized(px) {
+    const want = Math.min(P.cells, Math.ceil(px / 8) * 8);       // as many pixels as the shape has on this screen
+    if (want === N) return;
+    for (const L of levels) for (const t of [L.across, L.down]) { gl.deleteTexture(t.tex); gl.deleteFramebuffer(t.fb); }
+    N = want; levels = [N, N / 2, N / 4, N / 8].map(n => ({ n, across: target(n), down: target(n) }));
+  }
+  const wide = P.blur.map((_, k) => Math.hypot(...P.blur.slice(0, k + 1)) / 128 * 0.6);
+  const B = name => gl.getUniformLocation(blur, name), S = name => gl.getUniformLocation(shade, name);
+
+  let rideOf = null, last = [], skinA = [1, 0, 0, 1], skinB = [0, 0];   // the grain's place = skinA * a place + skinB, in the shape's units
+  function ride() {
+    const W = window.skin;
+    if (!W || !W.mv || !W.mv.pairs || W.mv.hidden) { rideOf = null; return; }
+    const pairs = W.mv.pairs;
+    if (W.mv !== rideOf || last.length !== pairs.length) { last = pairs.map(q => Float32Array.from(q.pos)); rideOf = W.mv; return; }   // a new move has new points
+    const n = last.reduce((sum, l) => sum + l.length / 2, 0), w = new Float32Array(n).fill(1);
+    let c = 1, sn = 0, x0 = 0, y0 = 0, x1 = 0, y1 = 0;
+    for (let round = 0; round < 4; round++) {                    // the slide and turn most of the points agree on
+      let sw = 0, k = 0; x0 = y0 = x1 = y1 = 0;
+      pairs.forEach((q, r) => { const p = q.pos, l = last[r]; for (let i = 0; i < p.length; i += 2, k++) { sw += w[k]; x0 += w[k] * l[i]; y0 += w[k] * l[i + 1]; x1 += w[k] * p[i]; y1 += w[k] * p[i + 1]; } });
+      x0 /= sw; y0 /= sw; x1 /= sw; y1 /= sw;
+      let dot = 0, cross = 0; k = 0;
+      pairs.forEach((q, r) => { const p = q.pos, l = last[r]; for (let i = 0; i < p.length; i += 2, k++) { const ax = l[i] - x0, ay = l[i + 1] - y0, bx = p[i] - x1, by = p[i + 1] - y1; dot += w[k] * (ax * bx + ay * by); cross += w[k] * (ax * by - ay * bx); } });
+      const th = Math.atan2(cross, dot); c = Math.cos(th); sn = Math.sin(th);
+      if (round === 3) break;
+      let mean = 0; k = 0; const off = new Float32Array(n);
+      pairs.forEach((q, r) => { const p = q.pos, l = last[r]; for (let i = 0; i < p.length; i += 2, k++) { const ax = l[i] - x0, ay = l[i + 1] - y0; off[k] = Math.hypot(p[i] - x1 - (c * ax - sn * ay), p[i + 1] - y1 - (sn * ax + c * ay)); mean += w[k] * off[k]; } });
+      mean = mean / sw + 1e-6;
+      for (k = 0; k < n; k++) w[k] = 1 / (1 + (off[k] / mean) ** 2);
+    }
+    pairs.forEach((q, r) => last[r].set(q.pos));
+    const ix = x0 - (c * x1 + sn * y1), iy = y0 - (-sn * x1 + c * y1), A = skinA;      // the skin goes where the shape went: undo the move, then read the old skin
+    skinB = [skinB[0] + A[0] * ix + A[1] * iy, skinB[1] + A[2] * ix + A[3] * iy];
+    skinA = [A[0] * c - A[1] * sn, A[0] * sn + A[1] * c, A[2] * c - A[3] * sn, A[2] * sn + A[3] * c];
+    window.skinState = { turn: Math.atan2(skinA[2], skinA[0]) * 180 / Math.PI, slide: skinB };
+  }
+
+  function frame() {
+    requestAnimationFrame(frame);
+    if (!on || !src.width) return;
+    if (cv.width !== src.width) cv.width = cv.height = src.width;
+    sized(src.width);
+    cv.style.left = src.offsetLeft + 'px'; cv.style.top = src.offsetTop + 'px'; cv.style.width = src.offsetWidth + 'px'; cv.style.height = src.offsetHeight + 'px';
+    const night = document.body.classList.contains('night') ? 1 : 0;
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, inkTex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src); gl.generateMipmap(gl.TEXTURE_2D);
+    gl.useProgram(blur); gl.uniform1i(B('tex'), 0); gl.uniform1f(B('night'), night);
+    let from = inkTex;
+    levels.forEach((L, k) => {
+      const reach = P.blur[k] * L.n / 128 / 4;                 // one step, in this level's pixels: 4 steps to a standard deviation
+      for (const [to, dx, dy] of [[L.across, 1, 0], [L.down, 0, 1]]) {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, to.fb); gl.viewport(0, 0, L.n, L.n);
+        gl.bindTexture(gl.TEXTURE_2D, from);
+        gl.uniform2f(B('dir'), dx * reach / L.n, dy * reach / L.n); gl.uniform1f(B('first'), from === inkTex ? 1 : 0);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        from = to.tex;
+      }
+    });
+    if (window.room && window.room.finish === 1) ride();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, cv.width, cv.height);
+    gl.useProgram(shade);
+    [inkTex, ...levels.map(L => L.down.tex)].forEach((t, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(S(['ink', 'b0', 'b1', 'b2', 'b3'][i]), i); });
+    gl.uniform1f(S('night'), night); gl.uniform4f(S('room'), window.room.yaw, window.room.pitch, window.room.finish, gl.canvas.width / Math.max(1, gl.canvas.clientWidth)); gl.uniform1f(S('cells'), N); gl.uniform4f(S('reach'), ...wide);
+    if (window.skin) { const kc = window.skin.k * src.offsetWidth / Math.max(1, src.width), oc = window.skin.o * src.offsetWidth / Math.max(1, src.width);   // CSS pixels to a unit; the picture's margin in CSS pixels
+      gl.uniform4f(S('skinA'), ...skinA); gl.uniform3f(S('skinB'), kc * skinB[0] - (skinA[0] + skinA[1]) * oc, kc * skinB[1] - (skinA[2] + skinA[3]) * oc, src.offsetWidth); }
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    gl.activeTexture(gl.TEXTURE0);
+    document.body.classList.add('metal-on');
+  }
+  requestAnimationFrame(frame);
 })();
 </script>
 </body>
