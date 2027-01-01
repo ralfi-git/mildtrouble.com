@@ -804,7 +804,7 @@ vec3 blasted(vec3 n) {
   vec4 sk = skinOf(pa);
   if (w > 0.001) { vec4 to = skinOf(pb); sk = vec4(mix(sk.xyz, to.xyz, w) * inversesqrt((1.0 - w) * (1.0 - w) + w * w), mix(sk.w, to.w, w)); }   // half way through, the two grains would average out flat: kept as rough
   float steep = length(n.xy);
-  vec2 lean = n.xy * (0.50 + 0.50 * smoothstep(0.30, 0.85, steep) * body_);   // flat on the face, the full curve only at the edge; on a thin tip, no curve (see body_)
+  vec2 lean = n.xy * (0.50 + 0.50 * smoothstep(0.30, 0.85, steep) * body_) * mix(0.25, 1.0, body_);   // flat on the face, the full curve only at the edge; on a thin tip, hardly any tilt (see body_)
   vec3 m = normalize(vec3(lean + 0.20 * sk.xy, mix(1.0, max(n.z, 0.05), body_)));
   vec3 eye = normalize(vec3(-placeAt() * 0.0, 1.0));
   vec3 r = 2.0 * dot(m, eye) * m - eye;
@@ -814,7 +814,8 @@ vec3 blasted(vec3 n) {
   float cool = pow(max(dot(r, normalize(vec3(-0.62, 0.50, 0.60))), 0.0), 2.2);
   float warm = pow(max(dot(r, normalize(vec3(0.80, -0.30, 0.52))), 0.0), 2.6);
   vec3 c = vec3(0.060, 0.066, 0.076) + vec3(0.42, 0.53, 0.74) * 0.80 * cool + vec3(0.64, 0.51, 0.38) * 0.52 * warm;   // a mid grey metal, as in the photo: first pass was near white
-  c *= 1.0 + 0.24 * sk.z;                             // the blasted skin is not one grey
+  c *= 1.0 + 0.24 * sk.z;
+  c *= mix(0.52, 1.0, body_);                             // the blasted skin is not one grey
   c += (cool + 0.6 * warm) * sk.w;   // grains that catch a lamp
   return pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2));
 }
@@ -1119,7 +1120,7 @@ vec3 blasted(vec3 n) {
   vec4 sk = skinOf(pa);
   if (w > 0.001) { vec4 to = skinOf(pb); sk = vec4(mix(sk.xyz, to.xyz, w) * inversesqrt((1.0 - w) * (1.0 - w) + w * w), mix(sk.w, to.w, w)); }   // half way through, the two grains would average out flat: kept as rough
   float steep = length(n.xy);
-  vec2 lean = n.xy * (0.50 + 0.50 * smoothstep(0.30, 0.85, steep) * body_);   // flat on the face, the full curve only at the edge; on a thin tip, no curve (see body_)
+  vec2 lean = n.xy * (0.50 + 0.50 * smoothstep(0.30, 0.85, steep) * body_) * mix(0.25, 1.0, body_);   // flat on the face, the full curve only at the edge; on a thin tip, hardly any tilt (see body_)
   vec3 m = normalize(vec3(lean + 0.20 * sk.xy, mix(1.0, max(n.z, 0.05), body_)));
   vec3 eye = normalize(vec3(-placeAt() * 0.0, 1.0));
   vec3 r = 2.0 * dot(m, eye) * m - eye;
@@ -1129,7 +1130,8 @@ vec3 blasted(vec3 n) {
   float cool = pow(max(dot(r, normalize(vec3(-0.62, 0.50, 0.60))), 0.0), 2.2);
   float warm = pow(max(dot(r, normalize(vec3(0.80, -0.30, 0.52))), 0.0), 2.6);
   vec3 c = vec3(0.060, 0.066, 0.076) + vec3(0.42, 0.53, 0.74) * 0.80 * cool + vec3(0.64, 0.51, 0.38) * 0.52 * warm;   // a mid grey metal, as in the photo: first pass was near white
-  c *= 1.0 + 0.24 * sk.z;                             // the blasted skin is not one grey
+  c *= 1.0 + 0.24 * sk.z;
+  c *= mix(0.52, 1.0, body_);                             // the blasted skin is not one grey
   c += (cool + 0.6 * warm) * sk.w;   // grains that catch a lamp
   return pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2));
 }
